@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>越嶺 Over the Ridge — 復古 4x4 山林越野探索</title>
+    <script type="module" crossorigin src="./assets/index-t4aJX50G.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-7RU-8RW_.css">
+  </head>
+  <body>
+    <div id="canvas-container"></div>
+
+    <!-- 載入畫面 -->
+    <div id="loading-screen">
+      <div class="loading-card">
+        <div class="brand-tag">1975–1983 CLASSIC 4x4 EXPEDITION</div>
+        <h1>越嶺 <span>OVER THE RIDGE</span></h1>
+        <p class="loading-sub">正在初始化 Rapier 3D 剛體懸吊與秋日山林地形...</p>
+        <div class="loading-bar-track">
+          <div id="loading-bar-fill" class="loading-bar-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 地標打卡橫幅通知 -->
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- 遊戲主 HUD -->
+    <div id="hud" class="hud">
+      <!-- 頂部導覽與探索進度 -->
+      <header class="top-bar">
+        <div class="expedition-panel">
+          <div class="compass-pill">
+            <span id="compass-arrow" class="compass-arrow">▲</span>
+            <div>
+              <div id="next-target-name" class="target-name">前往：泥沼松林凹地</div>
+              <div id="next-target-dist" class="target-dist">距離 -- m</div>
+            </div>
+          </div>
+          <button id="btn-landmarks" class="pill-btn accent-warm" title="開啟 25km² 全區山林越野地圖 (M)">
+            地圖 <strong id="landmark-count">0 / 10</strong> <span class="key-hint">M</span>
+          </button>
+          <button id="btn-collection" class="pill-btn accent-warm" title="開啟尋寶解謎手札與收藏冊 (J)">
+            尋寶 <strong id="collection-count">0 / 24</strong> <span class="key-hint">J</span>
+          </button>
+          <button id="btn-sos" class="pill-btn sos-pill" title="導航至隨機救援任務，或搜尋新求救訊號 (U)">
+            🆘 救援 <strong id="rescue-medal-count">★ 0</strong> <span class="key-hint">U</span>
+          </button>
+        </div>
+
+        <div class="top-actions">
+          <button id="btn-garage" class="pill-btn" title="開啟山林車庫與手感調校 (K)">
+            車庫改裝 <span class="key-hint">K</span>
+          </button>
+          <button id="btn-cam-reset" class="pill-btn" title="將自由視角回正至車尾，或調整視距 (Z)">
+            視角回正 <span class="key-hint">Z</span>
+          </button>
+          <button id="btn-time" class="pill-btn" title="切換山林日照時段 (T)">
+            時段：暖秋午後 <span class="key-hint">T</span>
+          </button>
+          <button id="btn-photo" class="pill-btn accent" title="進入拍照模式 (C)">
+            拍照模式 <span class="key-hint">C</span>
+          </button>
+          <button id="btn-touch-toggle" class="pill-btn" title="切換螢幕觸控按鍵">
+            觸控鍵
+          </button>
+          <button id="btn-help" class="pill-btn" title="操作說明 (H)">
+            說明 <span class="key-hint">H</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 地標打卡展開清單 -->
+      <aside id="landmark-drawer" class="landmark-drawer">
+        <div class="drawer-title">山林探索打卡點</div>
+        <ul id="landmark-list" class="landmark-list"></ul>
+      </aside>
+
+      <!-- 探測儀訊號、現場解謎互動鈕與絞盤／渡板提示浮標 -->
+      <div class="prompt-stack">
+        <button id="puzzle-action-btn" class="puzzle-action-btn hidden"></button>
+        <div id="context-prompt" class="context-prompt hidden"></div>
+      </div>
+
+      <!-- 底部越野儀表與硬派傳動控制列 -->
+      <footer class="bottom-hud">
+        <!-- 左下：四輪傳動／差速鎖／傾角／地表狀態圖 -->
+        <div class="telemetry-card">
+          <div class="chassis-diagram">
+            <div class="axle-line front-axle" id="front-axle-bar"></div>
+            <div class="driveshaft-line" id="driveshaft-bar"></div>
+            <div class="axle-line rear-axle" id="rear-axle-bar"></div>
+            <div class="wheel-node fl" id="wheel-fl" title="左前輪"></div>
+            <div class="wheel-node fr" id="wheel-fr" title="右前輪"></div>
+            <div class="wheel-node rl" id="wheel-rl" title="左後輪"></div>
+            <div class="wheel-node rr" id="wheel-rr" title="右後輪"></div>
+            <div class="diff-badge front-diff" id="front-diff-dot"></div>
+            <div class="diff-badge rear-diff" id="rear-diff-dot"></div>
+          </div>
+
+          <div class="telemetry-metrics">
+            <div class="speed-row">
+              <span id="speed-val" class="speed-val">0</span>
+              <span class="speed-unit">km/h</span>
+              <span id="gear-indicator" class="gear-tag">D</span>
+            </div>
+            <div class="rpm-track">
+              <div id="rpm-fill" class="rpm-fill"></div>
+            </div>
+            <div class="surface-row">
+              <span id="surface-badge" class="surface-badge">林道硬土</span>
+              <span id="inclinometer" class="inclinometer">坡度 0° · 傾角 0°</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 獨立右上即時雷達小地圖（不與底盤卡擠在一起，視野最清爽） -->
+        <button id="minimap-btn" class="minimap-box" title="點擊開啟全區山林越野地圖 (M)">
+          <canvas id="minimap-canvas" width="140" height="140"></canvas>
+          <span class="minimap-tag">地圖</span>
+        </button>
+
+        <!-- 中下：硬派越野裝備互動按鈕列（鍵盤與觸控共用） -->
+        <div class="equipment-bar">
+          <button id="btn-drivetrain" class="equip-btn" data-mode="2WD">
+            <span class="equip-label">傳動系統 <kbd>V</kbd></span>
+            <strong id="drivetrain-text">2WD 後驅</strong>
+          </button>
+
+          <button id="btn-difflock" class="equip-btn">
+            <span class="equip-label">差速器鎖 <kbd>L</kbd></span>
+            <strong id="difflock-text">UNLOCK</strong>
+          </button>
+
+          <button id="btn-winch-attach" class="equip-btn">
+            <span class="equip-label">樹木絞盤 <kbd>E</kbd></span>
+            <strong id="winch-text">未掛載</strong>
+          </button>
+
+          <button id="btn-winch-pull" class="equip-btn" disabled>
+            <span class="equip-label">絞盤收繩 <kbd>R</kbd></span>
+            <strong>按住拉車</strong>
+          </button>
+
+          <button id="btn-plank-place" class="equip-btn">
+            <span class="equip-label">架設渡板 <kbd>B</kbd></span>
+            <strong id="plank-count-text">隨車 3 / 3</strong>
+          </button>
+
+          <button id="btn-plank-pickup" class="equip-btn">
+            <span class="equip-label">回收渡板 <kbd>G</kbd></span>
+            <strong>收回車頂</strong>
+          </button>
+
+          <button id="btn-recover" class="equip-btn subtle">
+            <span class="equip-label">脫困救援 <kbd>⌫</kbd></span>
+            <strong>回正 / 回營</strong>
+          </button>
+        </div>
+      </footer>
+
+      <!-- iPhone 15 / 行動裝置觸控駕駛面板 -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div class="touch-left">
+          <button id="touch-left-btn" class="touch-pad steer-btn" aria-label="左轉">◀</button>
+          <button id="touch-right-btn" class="touch-pad steer-btn" aria-label="右轉">▶</button>
+        </div>
+        <div class="touch-right">
+          <button id="touch-handbrake-btn" class="touch-pad small-pad" aria-label="手煞車鎖定開關">手煞</button>
+          <button id="touch-brake-btn" class="touch-pad brake-btn" aria-label="煞車與倒車">煞車 / 倒</button>
+          <button id="touch-gas-btn" class="touch-pad gas-btn" aria-label="油門">油門 ▲</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 山林改裝車庫與物理手感微調抽屜（背景保留即時 3D 展示鏡頭！） -->
+    <aside id="garage-panel" class="garage-panel hidden">
+      <div class="garage-header">
+        <div>
+          <div class="brand-tag">TRAIL GARAGE &amp; TUNING</div>
+          <h2>山林改裝車庫與手感調校</h2>
+        </div>
+        <button id="btn-garage-close" class="pill-btn accent">完成出發 <span class="key-hint">K</span></button>
+      </div>
+
+      <div class="garage-scroll">
+        <section class="garage-section">
+          <div class="section-title-row">
+            <h3>1. 選擇與解鎖越野車款</h3>
+            <span id="garage-unlock-summary" class="model-badge">已解鎖 1 / 7 · ★ 0</span>
+          </div>
+          <div id="garage-models" class="model-cards"></div>
+        </section>
+
+        <section class="garage-section">
+          <h3>2. 經典雙色車身塗裝</h3>
+          <div id="garage-paints" class="paint-swatches"></div>
+        </section>
+
+        <section class="garage-section">
+          <h3>3. 懸吊舉升套件（Lift Kit）</h3>
+          <div id="garage-lifts" class="option-chips"></div>
+        </section>
+
+        <section class="garage-section">
+          <h3>4. 越野輪胎規格</h3>
+          <div id="garage-tires" class="option-chips"></div>
+        </section>
+
+        <section class="garage-section">
+          <h3>5. 探險收藏解鎖配件</h3>
+          <div id="garage-accessories" class="option-chips"></div>
+        </section>
+
+        <section class="garage-section">
+          <div class="section-title-row">
+            <h3>6. 物理手感即時微調</h3>
+            <button id="btn-tuning-reset" class="mini-reset-btn">重設預設值</button>
+          </div>
+          <div class="tuning-sliders">
+            <label class="slider-row">
+              <span>懸吊軟硬 Q 度 <strong id="val-spring">0.92x</strong></span>
+              <input id="tune-spring" type="range" min="0.65" max="1.45" step="0.01" value="0.92" />
+            </label>
+            <label class="slider-row">
+              <span>轉向與自動回正俐落度 <strong id="val-steer">1.10x</strong></span>
+              <input id="tune-steer" type="range" min="0.70" max="1.45" step="0.01" value="1.10" />
+            </label>
+            <label class="slider-row">
+              <span>引擎扭力輸出倍率 <strong id="val-power">1.08x</strong></span>
+              <input id="tune-power" type="range" min="0.80" max="1.50" step="0.01" value="1.08" />
+            </label>
+            <label class="slider-row">
+              <span>泥沼陷車阻力強度 <strong id="val-mud">0.88x</strong></span>
+              <input id="tune-mud" type="range" min="0.45" max="1.40" step="0.01" value="0.88" />
+            </label>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- 拍照模式專屬介面 -->
+    <div id="photo-ui" class="photo-ui hidden">
+      <div class="photo-top">
+        <div class="photo-badge">PHOTO MODE · 拖曳旋轉視角 / 滾輪或滑桿縮放</div>
+        <button id="btn-photo-exit" class="pill-btn">返回駕駛 <span class="key-hint">C</span></button>
+      </div>
+      <div class="photo-controls">
+        <label>
+          焦距縮放
+          <input id="photo-zoom" type="range" min="10" max="55" step="0.5" value="26" />
+        </label>
+        <label>
+          太陽方位
+          <input id="photo-sun" type="range" min="0" max="360" step="1" value="55" />
+        </label>
+        <label>
+          風格濾鏡
+          <select id="photo-filter">
+            <option value="none">自然秋色（無濾鏡）</option>
+            <option value="warm">70s 暖陽柯達</option>
+            <option value="mist">迷霧森林</option>
+            <option value="vivid">高對比山野</option>
+          </select>
+        </label>
+        <button id="btn-photo-snap" class="pill-btn accent">拍下照片（下載 PNG）</button>
+      </div>
+    </div>
+
+    <!-- 全區 25.0 平方公里山林等高線無段縮放越野地圖彈窗 -->
+    <div id="map-modal" class="modal-backdrop hidden">
+      <div class="modal-card map-modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="brand-tag">25.0 KM² EIGHT-BIOME EXPEDITION MAP · 5.0km × 5.0km</div>
+            <h2>山林八大地貌無段縮放地圖、尋寶對照與快速傳送</h2>
+          </div>
+          <div class="header-btn-group">
+            <button id="btn-map-zoom-out" class="pill-btn" title="縮小地圖視野">－</button>
+            <button id="btn-map-zoom" class="pill-btn">1.0x 全區 25km²</button>
+            <button id="btn-map-zoom-in" class="pill-btn" title="放大對照尋寶等高線草圖">＋</button>
+            <button id="btn-map-center" class="pill-btn" title="將地圖視窗移回目前車輛">定位車輛</button>
+            <button id="btn-map-close" class="pill-btn accent">返回駕駛 <span class="key-hint">M</span></button>
+          </div>
+        </div>
+        <div class="map-body">
+          <div class="map-canvas-wrap">
+            <canvas id="fullmap-canvas" width="768" height="768"></canvas>
+          </div>
+          <div class="map-legend-panel">
+            <div class="map-tip">支援<strong>拖曳平移與 ＋/－ 放大至 5 倍</strong>細看等高線與溪流彎道（方便比對尋寶羊皮紙草圖！）。<strong>已打卡地標（✓）可一鍵快速傳送</strong>。</div>
+            <ul id="map-landmark-list" class="map-landmark-list"></ul>
+            <div class="map-legend-items">
+              <span><i class="leg-dot player"></i> 你的 4x4 位置與行駛軌跡</span>
+              <span><i class="leg-dot sos"></i> 🆘 隨機求救事件 / 🔧 待救援解鎖老車 / 🏁 越野試煉</span>
+              <span><i class="leg-dot treasure"></i> 已破譯尋寶範圍圈（探測解謎預設隱藏，靠近有冷熱訊號）</span>
+              <span><i class="leg-dot cliff"></i> 赤壁懸崖 / 雪山冰湖 / 東南黃金沙丘 / 西北黑曜火山</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 山林尋寶解謎手札與獎勵圖鑑彈窗 -->
+    <div id="collection-modal" class="modal-backdrop hidden">
+      <div class="modal-card collection-modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="brand-tag">1978 TREASURE PUZZLE JOURNAL &amp; COMPENDIUM</div>
+            <h2>山林尋寶解謎手札 <span id="compendium-header-count" class="gold-text">0 / 24</span></h2>
+          </div>
+          <button id="btn-collection-close" class="pill-btn accent">返回駕駛 <span class="key-hint">J</span></button>
+        </div>
+
+        <div id="puzzle-mode-bar" class="puzzle-mode-bar"></div>
+
+        <div id="reward-tiers-grid" class="reward-tiers-grid"></div>
+
+        <div class="compendium-tabs">
+          <button class="tab-btn active" data-cat="all">全部秘寶 (24)</button>
+          <button class="tab-btn" data-cat="wildlife">🦌 奇景拍照/夜光 (8)</button>
+          <button class="tab-btn" data-cat="crate">🔐 密碼/封石寶箱 (8)</button>
+          <button class="tab-btn" data-cat="log">🎖️ 探險隊暗號日誌 (8)</button>
+        </div>
+
+        <div id="compendium-grid" class="compendium-grid"></div>
+      </div>
+    </div>
+
+    <!-- 尋寶線索卡放大檢視器（羊皮紙等高線草圖 ＋ 1978 拍立得 3D 實景小圖雙切換） -->
+    <div id="clue-modal" class="modal-backdrop hidden">
+      <div class="modal-card clue-modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="brand-tag">1978 EXPEDITION CLUE DOSSIER</div>
+            <h2 id="clue-modal-title">秘寶線索檔案</h2>
+          </div>
+          <button id="btn-clue-close" class="pill-btn">返回手札</button>
+        </div>
+
+        <div class="clue-view-switch">
+          <button id="btn-clue-tab-sketch" class="tab-btn active">🗺️ 手繪羊皮紙等高線草圖</button>
+          <button id="btn-clue-tab-polaroid" class="tab-btn">📸 1978 拍立得 3D 實景小圖</button>
+        </div>
+
+        <div class="clue-visual-stage">
+          <canvas id="clue-sketch-large" width="420" height="284"></canvas>
+          <img id="clue-polaroid-img" class="clue-polaroid-img hidden" alt="1978 探險隊拍立得線索照" />
+        </div>
+
+        <div id="clue-puzzle-badge" class="clue-mechanism-banner"></div>
+        <blockquote id="clue-riddle-box" class="clue-riddle-box"></blockquote>
+        <div id="clue-compass-line" class="clue-compass-line"></div>
+
+        <div class="clue-footer-actions">
+          <button id="btn-clue-decipher" class="pill-btn accent-warm">🔓 破譯大致範圍並導航</button>
+          <button id="btn-clue-open-map" class="pill-btn">🗺️ 開啟 25km² 大地圖比對</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1978 復古黃銅 3 位數轉盤密碼鎖彈窗 -->
+    <div id="cipher-modal" class="modal-backdrop hidden">
+      <div class="modal-card cipher-modal-card">
+        <div class="modal-header">
+          <div>
+            <div class="brand-tag">1978 BRASS COMBINATION PADLOCK</div>
+            <h2 id="cipher-modal-title">🔐 破解秘境改裝箱密碼鎖</h2>
+          </div>
+          <button id="btn-cipher-close" class="pill-btn">先收起</button>
+        </div>
+
+        <div id="cipher-riddle-plaque" class="cipher-riddle-plaque"></div>
+
+        <div class="cipher-wheels-row">
+          <div class="cipher-wheel-col" data-wheel="0">
+            <button class="wheel-step-btn" data-dir="1" aria-label="第一位加一">▲</button>
+            <div id="cipher-digit-0" class="cipher-digit-box">0</div>
+            <button class="wheel-step-btn" data-dir="-1" aria-label="第一位減一">▼</button>
+          </div>
+          <div class="cipher-wheel-col" data-wheel="1">
+            <button class="wheel-step-btn" data-dir="1" aria-label="第二位加一">▲</button>
+            <div id="cipher-digit-1" class="cipher-digit-box">0</div>
+            <button class="wheel-step-btn" data-dir="-1" aria-label="第二位減一">▼</button>
+          </div>
+          <div class="cipher-wheel-col" data-wheel="2">
+            <button class="wheel-step-btn" data-dir="1" aria-label="第三位加一">▲</button>
+            <div id="cipher-digit-2" class="cipher-digit-box">0</div>
+            <button class="wheel-step-btn" data-dir="-1" aria-label="第三位減一">▼</button>
+          </div>
+        </div>
+
+        <div id="cipher-feedback" class="cipher-feedback">撥動上方三顆黃銅轉輪後點擊「嘗試開鎖」</div>
+
+        <div class="cipher-actions">
+          <button id="btn-cipher-unlock" class="pill-btn accent">🔓 嘗試開鎖</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 操作與越野技巧說明彈窗 -->
+    <div id="help-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>越野駕駛、改裝與脫困指南</h2>
+          <button id="btn-help-close" class="pill-btn">開始探索</button>
+        </div>
+        <div class="help-grid">
+          <div>
+            <h3>基本駕駛與車庫</h3>
+            <ul>
+              <li><kbd>W</kbd> <kbd>S</kbd> 或 <kbd>↑</kbd> <kbd>↓</kbd>：油門前進 / 煞車與倒車</li>
+              <li><kbd>A</kbd> <kbd>D</kbd> 或 <kbd>←</kbd> <kbd>→</kbd>：前輪轉向（放開自動順暢回正）</li>
+              <li><kbd>Space</kbd> 或觸控<strong>「手煞」</strong>：<strong>點一下持續拉起駐停鎖定（P）</strong>，再點一下解除</li>
+              <li><strong>自由移動視角</strong>：駕駛時直接在 3D 畫面<strong>單指／滑鼠拖曳可 360° 自由旋轉高低左右視角</strong>，雙指捏合／滾輪縮放；<strong>雙擊畫面</strong>或按 <kbd>Z</kbd> 一鍵回正車尾</li>
+              <li><kbd>M</kbd> 或點<strong>小地圖</strong>：開啟全區山林越野大圖 · <kbd>K</kbd>：車庫改裝 · <kbd>C</kbd>：拍照模式</li>
+            </ul>
+          </div>
+          <div>
+            <h3>硬派越野脫困裝備</h3>
+            <ul>
+              <li><strong>傳動切換 <kbd>V</kbd></strong>：平地用 <code>2WD</code> 靈活；泥地切 <code>4WD-H</code>；攀爬陡坡與亂石必切 <code>4WD-L</code>（低速高扭力加力檔）。</li>
+              <li><strong>差速器鎖定 <kbd>L</kbd></strong>：單輪懸空或深陷泥沼打滑時開啟 <code>DIFF LOCK</code>，強制四輪同步輸出扭力。</li>
+              <li><strong>樹木絞盤 <kbd>E</kbd> + <kbd>R</kbd></strong>：按 <kbd>E</kbd> 鎖定車前黃圈樹木／巨石錨點，按住 <kbd>R</kbd> 收緊鋼索拉車脫困。</li>
+              <li><strong>隨車渡板 <kbd>B</kbd> / <kbd>G</kbd></strong>：遇到山溪斷橋缺口或深泥坑，按 <kbd>B</kbd> 在車前鋪設雙軌木渡板，通過後按 <kbd>G</kbd> 回收至車頂。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
